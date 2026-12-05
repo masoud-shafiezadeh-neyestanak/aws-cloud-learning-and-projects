@@ -14,7 +14,7 @@ Before deployment, the following were required:
 - Access to Amazon S3, AWS Lambda, IAM, and CloudWatch.
 - Python 3.12.
 - A Windows development environment.
-- The Pillow Python library.
+- The Pillow Python library (version 12.2.0 for the documented deployment).
 - Basic understanding of S3 buckets, Lambda functions, and IAM permissions.
 
 ## 3. Create the Amazon S3 Bucket
@@ -58,13 +58,15 @@ The Pillow library is required for image processing.
 
 Because the Lambda function uses a Linux execution environment while the development machine uses Windows, Pillow dependencies must be packaged for the compatible Lambda environment.
 
+The repository includes `lambda/requirements.txt` to record the Pillow dependency used by this project.
+
 ### 5.1 Create a Python Virtual Environment
 
-A local project directory was created:
+Create a local project directory, for example:
 
-`C:\Users\lenovo\serverless-image-processing`
+`serverless-image-processing`
 
-Python 3.12 was used for the deployment package.
+Use Python 3.12 for the deployment package.
 
 ### 5.2 Install Pillow for the Lambda Environment
 
@@ -115,7 +117,7 @@ The S3 permissions are restricted to the following prefixes:
 - `originals/*` – `s3:GetObject`
 - `thumbnails/*` – `s3:PutObject`
 
-See [IAM Permissions Documentation](iam-permissions.md) for the detailed policy configuration.
+See [IAM Permissions Documentation](01-iam-permissions.md) for the detailed policy configuration.
 
 ## 8. Configure the S3 Event Notification
 
