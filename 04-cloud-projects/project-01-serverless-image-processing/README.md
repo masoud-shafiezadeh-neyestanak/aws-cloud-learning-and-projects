@@ -171,7 +171,7 @@ project-01-serverless-image-processing/
 ├── architecture/
 │   └── architecture.md
 │
-├── ├── lambda/
+├── lambda/
 │   ├── lambda_function.py
 │   └── requirements.txt
 │
