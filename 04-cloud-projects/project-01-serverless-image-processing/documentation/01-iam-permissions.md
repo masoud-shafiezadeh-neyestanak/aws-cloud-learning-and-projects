@@ -12,9 +12,11 @@ The permissions are designed according to the Principle of Least Privilege.
 
 **Role Name:** `image-resizer-function-role-wyyezp51`
 
-**Role ARN:**
+**Role ARN pattern:**
 
-`arn:aws:iam::635520162853:role/service-role/image-resizer-function-role-wyyezp51`
+`arn:aws:iam::<AWS_ACCOUNT_ID>:role/service-role/image-resizer-function-role-wyyezp51`
+
+The account ID is represented by a placeholder to avoid publishing the full account identifier in public documentation. The actual ARN can be checked in the IAM console.
 
 This execution role allows the Lambda function to access the AWS resources required for image processing and logging.
 
@@ -97,7 +99,7 @@ The policy specifies:
 - Source account: The project's AWS account
 - Source ARN: The designated S3 bucket
 
-This allows the configured S3 bucket to invoke the Lambda function when matching object creation events occur.
+This allows the configured S3 bucket to invoke the function when matching object creation events occur.
 
 ## 8. Security Architecture Summary
 
