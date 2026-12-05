@@ -4,7 +4,7 @@
 
 This document describes the AWS Identity and Access Management (IAM) configuration used in the Serverless Image Processing project.
 
-AWS Lambda uses a dedicated IAM execution role to access Amazon S3 and Amazon CloudWatch Logs.
+AWS Lambda uses a dedicated IAM execution role to access Amazon S3, Amazon DynamoDB, and Amazon CloudWatch Logs.
 
 The permissions are designed according to the Principle of Least Privilege.
 
