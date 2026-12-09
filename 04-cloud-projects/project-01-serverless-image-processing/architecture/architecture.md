@@ -4,117 +4,79 @@
 
 This project implements an event-driven, serverless image-processing workflow using Amazon Web Services (AWS).
 
-The solution is designed in two phases:
+The solution was implemented in two phases:
 
-- **Phase 1 — Deployed Architecture:** Automatically processes images uploaded to Amazon S3 using AWS Lambda and the Python Pillow library.
-- **Phase 2 — Prepared Architecture Extension:** Extends the existing workflow by storing image-processing metadata in Amazon DynamoDB.
+- **Phase 1:** Resize and optimize images uploaded to Amazon S3 using AWS Lambda and the Python Pillow library.
+- **Phase 2:** Extend the existing workflow to persist image-processing metadata in Amazon DynamoDB.
 
-Phase 1 has been successfully deployed and validated through an end-to-end test.
+**Current status:** The Phase 2 implementation is deployed. An end-to-end JPEG test completed successfully on December 9, 2026, verifying S3 event invocation, image processing, thumbnail storage, DynamoDB metadata persistence, and CloudWatch logging.
 
-The Phase 2 Lambda source code and supporting AWS configuration have been prepared. However, the updated Lambda package has not yet been deployed, and the complete S3-to-Lambda-to-DynamoDB workflow remains pending end-to-end validation.
+This document describes the deployed Phase 2 architecture and records the Phase 1 implementation as the foundation on which it was built.
 
-This document distinguishes the currently deployed architecture from the prepared Phase 2 target architecture.
-
-## 2. Phase 1 — Deployed Architecture
+## 2. Current Deployed Architecture — Phase 2
 
 ### 2.1 Architecture Diagram
 
 ```mermaid
 flowchart TD
     A[User] -->|Upload original image| B[Amazon S3 Bucket]
-
     B --> C[originals/ Prefix]
     C -->|ObjectCreated Event| D[AWS Lambda]
+    B -.->|Invocation permission scoped to source bucket| D
 
-    B -.->|Invocation Permission| D
-
-    D -->|Retrieve original image| C
+    D -->|GetObject| C
     D --> E[Pillow Image Processing]
-    E -->|Processed image| D
+    E -->|Resized and optimized image| D
+    D -->|PutObject| F[thumbnails/ Prefix]
 
-    D -->|Upload thumbnail| F[thumbnails/ Prefix]
+    D -->|PutItem after thumbnail upload| G[Amazon DynamoDB]
+    G --> H[serverless-image-metadata Table]
 
-    D -->|Execution logs| G[Amazon CloudWatch Logs]
+    D -->|Application logs and execution report| I[Amazon CloudWatch Logs]
+    D -->|Runtime metrics| J[Amazon CloudWatch Metrics]
 
-    D -.->|Uses| H[IAM Execution Role]
-    H -.->|S3 and CloudWatch permissions| B
-    H -.->|Logging permissions| G
+    D -.->|Uses| K[IAM Execution Role]
+    K -.->|S3 read/write permissions| B
+    K -.->|DynamoDB PutItem permission| G
+    K -.->|Logging permissions| I
 ```
 
-### 2.2 Workflow Description
+### 2.2 Deployed Workflow
 
-1. A user uploads an image into the `originals/` prefix of the Amazon S3 bucket.
-2. Amazon S3 detects the object creation event.
-3. The S3 event notification invokes the configured AWS Lambda function.
+1. A user uploads an image into the `originals/` prefix of the S3 bucket.
+2. The S3 `ObjectCreated` event notification invokes the configured Lambda function.
+3. Lambda checks the object key and skips objects outside `originals/` or empty folder markers.
 4. Lambda retrieves the original image using `s3:GetObject`.
-5. The Pillow library processes the image:
-   - Detects the image format.
-   - Corrects image orientation using EXIF metadata.
-   - Resizes the image while preserving its aspect ratio.
-   - Optimizes the output image.
-6. Lambda uploads the processed image to the `thumbnails/` prefix using `s3:PutObject`.
-7. Amazon CloudWatch Logs records execution information for monitoring and troubleshooting.
+5. Pillow processes the image:
+   - Captures the original image format.
+   - Applies EXIF orientation correction.
+   - Resizes the image while preserving its aspect ratio and without upscaling.
+   - Optimizes the JPEG or PNG output.
+6. Lambda uploads the thumbnail to the `thumbnails/` prefix using `s3:PutObject`.
+7. After the thumbnail upload succeeds, Lambda writes the metadata item to DynamoDB using `dynamodb:PutItem`.
+8. CloudWatch Logs records processing messages and the result of the metadata write. Lambda metrics provide execution duration, error, and resource-usage information.
 
-### 2.3 Phase 1 Architecture Characteristics
+### 2.3 Architecture Characteristics
 
-- Event-driven execution.
+- Event-driven execution initiated by S3 object creation.
 - No continuously running image-processing server.
-- Separate S3 prefixes for original and processed images.
-- Lambda execution permissions managed through IAM.
-- Automatic invocation through S3 event notifications.
-- Execution monitoring through CloudWatch Logs.
+- Separate prefixes for source images and generated thumbnails.
+- S3 prefix filtering and application-level key checks to help prevent recursive processing.
+- Managed metadata storage using DynamoDB on-demand capacity.
+- Least-privilege IAM permissions for S3 and DynamoDB operations.
+- Execution observability through CloudWatch Logs and Lambda metrics.
 
-## 3. Phase 2 — Prepared Target Architecture
+## 3. Phase 1 — Initial Implementation
 
-### 3.1 Architecture Diagram
+Phase 1 established the S3-to-Lambda image-processing path before the DynamoDB extension was added.
 
-The Phase 2 architecture extends the existing workflow with Amazon DynamoDB.
+The initial workflow retrieved images from `originals/`, processed them with Pillow, stored thumbnails under `thumbnails/`, and emitted execution logs to CloudWatch.
 
-```mermaid
-flowchart TD
-    A[User] -->|Upload original image| B[Amazon S3 Bucket]
+An earlier test using `beach.jpg` produced an example file-size reduction from approximately 85.8 KB to 14.3 KB (about 83.3%). Phase 1 is the foundation of the currently deployed Phase 2 workflow.
 
-    B --> C[originals/ Prefix]
-    C -->|ObjectCreated Event| D[AWS Lambda]
+## 4. DynamoDB Data Design
 
-    B -.->|Invocation Permission| D
-
-    D -->|Retrieve original image| C
-    D --> E[Pillow Image Processing]
-    E -->|Processed image| D
-
-    D -->|Upload thumbnail| F[thumbnails/ Prefix]
-
-    D -->|PutItem after thumbnail upload| H[Amazon DynamoDB]
-
-    H --> I[serverless-image-metadata Table]
-
-    D -->|Execution logs| G[Amazon CloudWatch Logs]
-
-    D -.->|Uses| J[IAM Execution Role]
-    J -.->|S3 read and write permissions| B
-    J -.->|DynamoDB PutItem permission| H
-    J -.->|Logging permissions| G
-```
-
-### 3.2 Phase 2 Workflow Description
-
-1. A user uploads an image into the `originals/` prefix.
-2. Amazon S3 generates an ObjectCreated event.
-3. S3 invokes the updated Lambda function.
-4. Lambda retrieves the original image from S3.
-5. Pillow processes and resizes the image.
-6. Lambda uploads the processed thumbnail to the `thumbnails/` prefix.
-7. After the thumbnail upload succeeds, Lambda writes the corresponding image metadata to Amazon DynamoDB.
-8. CloudWatch Logs records execution information, including the metadata-storage result.
-
-The DynamoDB write operation uses `PutItem`.
-
-The metadata write is performed after the thumbnail upload, so the function does not record a completed metadata item before the processed image has been successfully stored.
-
-### 3.3 DynamoDB Table Design
-
-The Phase 2 implementation uses the following DynamoDB configuration:
+### 4.1 Table Configuration
 
 | Setting | Value |
 |---|---|
@@ -126,9 +88,9 @@ The Phase 2 implementation uses the following DynamoDB configuration:
 | Table class | Standard |
 | Secondary indexes | None |
 
-### 3.4 Metadata Model
+### 4.2 Metadata Model
 
-Each metadata item includes the following attributes:
+Each item contains the following attributes:
 
 | Attribute | Description |
 |---|---|
@@ -136,8 +98,8 @@ Each metadata item includes the following attributes:
 | `source_bucket` | Source S3 bucket name |
 | `original_key` | Original image object key |
 | `thumbnail_key` | Processed image object key |
-| `original_size_bytes` | Original image size |
-| `thumbnail_size_bytes` | Processed image size |
+| `original_size_bytes` | Original image size in bytes |
+| `thumbnail_size_bytes` | Processed image size in bytes |
 | `content_type` | MIME type of the processed image |
 | `image_format` | Original image format |
 | `original_width` | Original image width |
@@ -145,11 +107,11 @@ Each metadata item includes the following attributes:
 | `thumbnail_width` | Thumbnail width |
 | `thumbnail_height` | Thumbnail height |
 | `processed_at` | UTC processing timestamp |
-| `status` | Processing status |
+| `status` | Processing status; written as `COMPLETED` after successful thumbnail upload |
 
-### 3.5 Deterministic Image Identifier
+### 4.3 Deterministic Image Identifier
 
-The Phase 2 implementation generates the `image_id` using SHA-256:
+The implementation generates `image_id` using SHA-256 from the source bucket and object key:
 
 ```python
 image_id = hashlib.sha256(
@@ -157,195 +119,178 @@ image_id = hashlib.sha256(
 ).hexdigest()
 ```
 
-This creates a deterministic identifier based on the source bucket name and original object key.
+This creates a stable identifier for a given source bucket/object-key pair. Reprocessing the same pair addresses the same DynamoDB item and updates it rather than creating a different item ID.
 
-Reprocessing the same bucket and object key updates the existing DynamoDB item instead of creating another item with a different identifier.
+This approach does not maintain a history of previous versions when an object at the same S3 key is overwritten. It also does not by itself provide exactly-once processing semantics; S3 event delivery and retry behavior must still be considered when designing a production system.
 
-This design does not maintain a separate history of previous versions of an overwritten S3 object.
+## 5. AWS Services and Components
 
-## 4. AWS Services and Components
-
-| Component | Purpose | Implementation Status |
+| Component | Purpose | Current status |
 |---|---|---|
-| Amazon S3 | Stores original and processed images | Phase 1 deployed |
-| Amazon S3 Event Notifications | Triggers Lambda after original image uploads | Phase 1 deployed |
-| AWS Lambda | Executes image-processing logic | Phase 1 deployed; Phase 2 update pending |
-| AWS IAM | Manages execution permissions | Phase 1 and Phase 2 permissions configured |
-| Amazon CloudWatch Logs | Stores execution logs | Phase 1 deployed |
-| Amazon DynamoDB | Stores image-processing metadata | Table and permission prepared; end-to-end integration pending |
-| Python 3.12 | Implements processing logic | Implemented |
-| Pillow | Resizes and optimizes images | Implemented |
-| Boto3 | Provides programmatic access to AWS services | Used in Phase 2 source code |
+| Amazon S3 | Stores original and processed images | Deployed and tested |
+| Amazon S3 Event Notifications | Invokes Lambda after original image uploads | Configured and verified |
+| AWS Lambda | Executes image processing and metadata logic | Phase 2 deployed and tested |
+| AWS IAM | Manages execution permissions | Configured |
+| Amazon DynamoDB | Stores image-processing metadata | Deployed and tested |
+| Amazon CloudWatch Logs | Stores application logs and execution reports | Verified during test |
+| Amazon CloudWatch Metrics | Provides Lambda invocation and runtime metrics | Verified during test |
+| Python 3.12 | Implements processing logic | Used by Lambda |
+| Pillow 12.2.0 | Resizes and optimizes images | Packaged and tested with JPEG |
+| Boto3 | Provides programmatic access to AWS services | Used by the Lambda runtime |
 
-## 5. Security Architecture
+## 6. Security Architecture
 
-The project follows the principle of least privilege by assigning a dedicated IAM execution role to the Lambda function.
-
-### 5.1 Lambda Execution Role
-
-The Lambda function uses the dedicated execution role:
+The project follows the principle of least privilege. The Lambda function uses a dedicated execution role:
 
 `image-resizer-function-role-wyyezp51`
 
-The role provides the permissions required to access the project's AWS resources.
+### 6.1 Amazon S3 Permissions
 
-### 5.2 Amazon S3 Permissions
-
-The Lambda execution role includes:
-
-| IAM Action | Resource | Purpose |
+| IAM Action | Resource scope | Purpose |
 |---|---|---|
-| `s3:GetObject` | `originals/*` | Retrieve original images |
-| `s3:PutObject` | `thumbnails/*` | Store processed images |
+| `s3:GetObject` | `originals/*` in the project bucket | Retrieve original images |
+| `s3:PutObject` | `thumbnails/*` in the project bucket | Store processed images |
 
-### 5.3 DynamoDB Permission — Phase 2
+### 6.2 DynamoDB Permission
 
-The Phase 2 implementation requires:
-
-| IAM Action | Resource | Purpose |
+| IAM Action | Resource scope | Purpose |
 |---|---|---|
-| `dynamodb:PutItem` | `serverless-image-metadata` | Write image metadata |
+| `dynamodb:PutItem` | `serverless-image-metadata` table | Write image metadata |
 
-The permission is restricted to the designated DynamoDB table.
+The current function does not require `Scan`, `GetItem`, or `DeleteItem` for its processing path.
 
-The current implementation does not require `Scan`, `GetItem`, or `DeleteItem`.
+### 6.3 CloudWatch Logs Permissions
 
-### 5.4 CloudWatch Logs Permissions
-
-The execution role provides the following logging permissions:
+The Lambda execution role provides the permissions required to create log groups/streams and publish log events, including:
 
 - `logs:CreateLogGroup`
 - `logs:CreateLogStream`
 - `logs:PutLogEvents`
 
-### 5.5 Additional Security Configurations
+### 6.4 Additional Security Configurations
 
 - S3 Block Public Access is enabled.
-- Default server-side encryption (SSE-S3) is enabled.
-- Lambda uses a dedicated IAM execution role.
-- S3 invocation permission is restricted to the designated bucket.
-- No long-term AWS credentials are embedded in the application code.
+- Default server-side encryption is configured on the bucket.
+- Lambda uses a dedicated execution role.
+- The S3 invocation permission is scoped to the designated bucket and source account.
+- No long-term AWS credentials are embedded in application code.
 
-## 6. Event Filtering and Loop Prevention
+## 7. Event Filtering and Loop Prevention
 
-The S3 event notification is configured to monitor objects created under the `originals/` prefix.
+The S3 event notification is configured with:
 
-The Lambda function also checks the object key and processes only objects beginning with:
+| Setting | Value |
+|---|---|
+| Event notification | `process-original-images` |
+| Event type | `s3:ObjectCreated:*` |
+| Prefix filter | `originals/` |
+| Destination | `image-resizer-function` |
 
-`originals/`
+The Lambda handler independently checks that the key starts with `originals/`. Generated files are stored under `thumbnails/`, which does not match the event notification prefix.
 
-Processed images are stored under:
+This two-layer design helps prevent generated thumbnail objects from initiating another image-processing cycle. The December 9, 2026 test recorded one invocation for the selected test window.
 
-`thumbnails/`
+## 8. Key Architecture Decisions and Trade-offs
 
-This separation prevents generated thumbnail objects from triggering another image-processing execution.
+### 8.1 AWS Lambda
 
-The prefix filtering is applied both in the S3 event notification configuration and in the Lambda application logic.
+Lambda provides event-driven execution without requiring a continuously running image-processing server. It is suitable for workloads initiated by object-upload events.
 
-## 7. Key Architecture Decisions
+### 8.2 Amazon S3
 
-### 7.1 Why AWS Lambda?
+S3 stores the original and processed objects and integrates with Lambda through event notifications.
 
-AWS Lambda provides event-driven execution without requiring permanently running servers.
+### 8.3 Separate S3 Prefixes
 
-It is suitable for workloads that execute in response to events, such as image uploads.
+Separating originals and thumbnails improves object organization and makes it possible to filter input events without invoking the function for its own output objects.
 
-### 7.2 Why Amazon S3?
+### 8.4 Amazon DynamoDB
 
-Amazon S3 provides durable and scalable object storage for original and processed images.
+DynamoDB provides managed NoSQL storage for image metadata without requiring database servers. On-demand capacity is used for this learning workload; on-demand mode does not imply that requests or storage are free.
 
-It also integrates with Lambda through event notifications.
+### 8.5 IAM Execution Role
 
-### 7.3 Why Separate S3 Prefixes?
+The execution role gives Lambda temporary permissions to access only the required S3 prefixes, DynamoDB table, and CloudWatch Logs operations. Long-term credentials are not embedded in the code.
 
-Separating original and processed images improves object organization and helps prevent recursive event processing.
+### 8.6 Deterministic Identifier
 
-### 7.4 Why Amazon DynamoDB?
+The deterministic `image_id` makes repeated processing of the same source bucket/key pair address the same DynamoDB item. This makes metadata updates predictable, but it does not create an audit history of object versions or guarantee exactly-once event processing.
 
-DynamoDB provides a managed NoSQL database for storing image metadata without requiring the project to maintain database servers.
+## 9. Tested Results — December 9, 2026
 
-The on-demand capacity mode is used for the current learning workload.
+The Phase 2 end-to-end test used the JPEG object:
 
-### 7.5 Why IAM Execution Roles?
+`originals/phase2-test-20261209.jpg`
 
-IAM execution roles provide Lambda with temporary permissions without embedding long-term AWS credentials in the application code.
+The thumbnail was stored at:
 
-The role follows the principle of least privilege by restricting access to the specific S3 prefixes and DynamoDB table required by the workflow.
+`thumbnails/phase2-test-20261209.jpg`
 
-### 7.6 Why a Deterministic Identifier?
-
-A deterministic `image_id` allows repeated processing of the same source bucket and object key to address the same DynamoDB item.
-
-This supports predictable metadata updates without generating a new identifier for every repeated invocation.
-
-## 8. Testing and Validation
-
-### 8.1 Phase 1 — Validated Results
-
-The deployed Phase 1 workflow was successfully tested.
-
-Verified capabilities include:
-
-- S3 event notification successfully invoked Lambda.
-- Lambda retrieved original images.
-- Pillow processed and resized images.
-- Processed thumbnails were stored in the `thumbnails/` prefix.
-- CloudWatch Logs recorded execution information.
-
-Example test result:
+### 9.1 Image Processing Results
 
 | Measurement | Original | Thumbnail |
 |---|---:|---:|
-| File size | 85.8 KB | 14.3 KB |
-| File name | `beach.jpg` | `beach.jpg` |
+| Dimensions | 800 × 583 px | 300 × 219 px |
+| Size | 110,985 bytes | 17,730 bytes |
+| Format | JPEG | JPEG |
 
-The example produced an approximate file size reduction of 83.3%.
+The observed file-size reduction was approximately 84.0%.
 
-### 8.2 Phase 2 — Pending Validation
+### 9.2 DynamoDB Result
 
-The Phase 2 implementation is prepared but has not yet been deployed as the active Lambda version.
+The `serverless-image-metadata` table contained the corresponding item with:
 
-The following tests remain pending:
+- A deterministic `image_id`.
+- Matching source bucket, original key, and thumbnail key.
+- Original and thumbnail byte sizes.
+- Original and thumbnail dimensions.
+- `content_type` set to `image/jpeg`.
+- `status` set to `COMPLETED`.
+- A UTC `processed_at` timestamp.
 
-- Upload a new image to the `originals/` prefix.
-- Verify that the updated Lambda function is invoked.
-- Verify that the thumbnail is generated successfully.
-- Confirm that a metadata item is created in DynamoDB.
-- Validate the metadata attributes and image dimensions.
-- Confirm that the status is recorded as `COMPLETED`.
-- Inspect CloudWatch Logs and Lambda execution metrics.
-- Evaluate actual memory usage and execution duration.
+### 9.3 CloudWatch Result
 
-Phase 2 should be marked as validated only after the complete workflow has passed these tests.
+The application logs recorded:
 
-## 9. Current Implementation Scope
+- Image processing started for the expected S3 object.
+- The original format was detected as JPEG.
+- The thumbnail was successfully created.
+- Metadata was saved to DynamoDB.
+- The invocation completed with `Processed: 1; skipped: 0`.
 
-### Phase 1 — Deployed
+Observed execution metrics for the selected invocation:
 
-The current deployed implementation includes:
+| Metric | Value |
+|---|---:|
+| Invocations in selected test window | 1 |
+| Errors | 0 |
+| Success rate | 100% |
+| Throttles | 0 |
+| Duration | 1,205.25 ms |
+| Billed duration | 1,838 ms |
+| Initialization duration | 631.88 ms |
+| Configured memory | 256 MB |
+| Maximum memory used | 113 MB |
 
-- Amazon S3
-- Amazon S3 Event Notifications
-- AWS Lambda
-- AWS IAM
-- Amazon CloudWatch Logs
-- Python 3.12
-- Pillow image processing
+These values reflect one JPEG test and are not a performance benchmark for other image sizes or workloads.
 
-### Phase 2 — Prepared, Deployment Pending
+## 10. Current Implementation Scope and Limitations
 
-The prepared extension includes:
+The deployed implementation supports JPEG and PNG formats in its application code, but the recorded Phase 2 end-to-end test covered a JPEG image only.
 
-- Amazon DynamoDB metadata table.
-- Updated Lambda source code.
-- DynamoDB `PutItem` permission.
-- Lambda environment variable `METADATA_TABLE_NAME`.
-- Updated Lambda memory and timeout configuration.
-- Metadata generation and storage logic.
+The following cases remain candidates for further validation:
 
-The Phase 2 deployment and end-to-end validation remain pending.
+- PNG images.
+- EXIF orientation behavior with suitable test images.
+- Unsupported formats and corrupted files.
+- Large images and high-pixel-count inputs.
+- Duplicate event delivery and repeated processing.
+- DynamoDB/S3 failure and retry behavior.
+- Concurrent uploads and workload scaling.
 
-## 10. Future Architecture Enhancements
+The current implementation records a completed metadata item only after the thumbnail upload succeeds. Additional input validation, image-size safeguards, structured error handling, retry/failure handling, and monitoring alarms would be valuable before production use.
+
+## 11. Future Architecture Enhancements
 
 Potential future improvements include:
 
@@ -353,21 +298,18 @@ Potential future improvements include:
 - CloudWatch alarms and enhanced monitoring.
 - API Gateway integration for API-based image processing.
 - Infrastructure as Code using AWS CloudFormation or Terraform.
-- Automated testing and deployment pipelines.
-- Support for additional image formats.
-- Improved handling of large images and resource-intensive workloads.
+- Automated tests and CI/CD deployment pipelines.
+- Additional image formats and configurable thumbnail dimensions.
+- Image-size and decompression-bomb safeguards.
+- Version-aware metadata history where required.
 
-These enhancements are outside the current deployed scope.
+These enhancements are outside the currently tested scope.
 
-## 11. Conclusion
+## 12. Conclusion
 
-This project demonstrates how managed AWS services can be combined to build an event-driven serverless image-processing workflow.
+The deployed Phase 2 architecture successfully connects Amazon S3, AWS Lambda, Pillow, Amazon DynamoDB, IAM, and CloudWatch. The December 9, 2026 test verified the complete JPEG workflow from S3 upload through thumbnail creation and metadata persistence.
 
-Phase 1 provides a validated implementation using Amazon S3, AWS Lambda, IAM, CloudWatch Logs, Python, and Pillow.
-
-Phase 2 extends the architecture with Amazon DynamoDB to store structured metadata about processed images.
-
-The separation between deployed functionality and prepared enhancements provides a clear view of the project's current implementation status and its planned technical evolution.
+The implementation is a validated learning project. Further test coverage and operational safeguards would be required before considering it production-ready.
 
 ---
 
