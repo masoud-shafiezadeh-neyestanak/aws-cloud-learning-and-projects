@@ -2,18 +2,20 @@
 
 ## 1. Document Purpose
 
-This document records the deployment procedure and validation steps performed during Project 03 — EC2 Linux Web Server on AWS.
+This document records the deployment procedure, validation results, and cleanup activities performed for Project 03 — EC2 Linux Web Server on AWS.
 
-It provides a practical implementation record covering SSH access, operating system verification, Nginx installation, service configuration, and HTTP testing.
+It provides a practical implementation record covering SSH access, operating system verification, Nginx installation, service configuration, HTTP testing, and post-lab resource cleanup.
 
-## 2. Environment
+**Lifecycle status:** The deployment and testing were completed on November 14, 2026. The EC2 instance and project-specific resources were subsequently cleaned up. The environment described below is historical and is not currently running.
+
+## 2. Environment During the Lab
 
 | Component | Configuration |
 |---|---|
 | Cloud Provider | Amazon Web Services |
-| Region | us-east-1 |
+| Region | `us-east-1` |
 | Compute | Amazon EC2 |
-| Instance Type | t3.micro |
+| Instance Type | `t3.micro` |
 | Operating System | Amazon Linux 2023 |
 | Architecture | x86_64 |
 | Web Server | Nginx 1.30.6 |
@@ -85,12 +87,12 @@ sudo systemctl is-enabled nginx
 sudo systemctl is-active nginx
 ```
 
-**Observed state:**
+**Observed state during the lab:**
 
 - Service enabled: `enabled`
 - Service status: `active`
 
-Enabling the service ensures that Nginx is configured to start automatically when the instance boots.
+Enabling the service configured Nginx to start automatically after an instance reboot.
 
 ## 7. Website Deployment
 
@@ -149,20 +151,28 @@ The website was also accessed through the EC2 instance's automatically assigned 
 - HTTP access was allowed through TCP port 80.
 - The EBS root volume was encrypted.
 - IMDSv2 was required for instance metadata access.
-- The private SSH key was kept outside the repository.
-- The instance used an automatically assigned public IPv4 address.
+- The private SSH key was kept locally and was not included in the repository.
+- The instance used an automatically assigned public IPv4 address during the lab.
 - The deployment used HTTP and did not include HTTPS configuration.
 
-## 11. Project Completion and Cleanup
+## 11. Project Completion and AWS Resource Cleanup
 
-The deployment and testing activities were completed successfully.
+The deployment, testing, and evidence collection were completed successfully. After these activities, the project-specific AWS resources were cleaned up.
 
-The EC2 instance and associated billable resources must be reviewed and cleaned up after documentation and evidence collection.
+Recorded cleanup actions:
 
-The instance should be terminated when the hands-on activity is finished, followed by verification that no unnecessary billable resources remain.
+1. The EC2 instance was terminated.
+2. The project-specific EBS volume and public IPv4 cleanup were checked.
+3. The project-specific Security Group was removed.
+4. The account was checked for remaining project-specific snapshots.
+5. The AWS cost estimate was reviewed; USD 0.00 was reported at the time of that review.
+
+**Billing qualification:** The USD 0.00 estimate is not a final invoice and does not guarantee that no charges were incurred during the billing period. Final verification of the November 2026 invoice remains pending.
+
+The cleanup record describes the checks performed after the lab. It should not be interpreted as a guarantee that no unrelated AWS resources or charges exist elsewhere in the account.
 
 ---
 
 **Project:** Project 03 — EC2 Linux Web Server on AWS  
 **Implementation Date:** 14 November 2026  
-**Documentation:** Deployment and Testing Record
+**Documentation:** Deployment, Testing, and Cleanup Record
