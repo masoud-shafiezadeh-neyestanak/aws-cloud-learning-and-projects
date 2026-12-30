@@ -29,17 +29,3 @@ Screenshots are captured from actual AWS Console and EC2 terminal sessions.
 Sensitive account and infrastructure details are redacted where appropriate before publication.
 
 Additional implementation evidence may be documented in separate directories as the project evolves.
-
-## Cost Observation
-
-Cost Explorer was reviewed for the period
-December 1–30, 2026.
-
-- Elastic File System: $0.00
-- AWS Backup: $0.00
-
-These values reflect the charges recorded during
-the review period only. They do not imply that
-Amazon EFS is permanently free of charge.
-Actual costs depend on storage usage, storage
-class, throughput, backups, and data transfer.
