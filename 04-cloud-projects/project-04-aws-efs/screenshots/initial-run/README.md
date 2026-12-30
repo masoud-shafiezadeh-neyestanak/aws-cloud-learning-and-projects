@@ -60,13 +60,13 @@ The content was successfully retrieved after unmounting and mounting the file sy
 
 | No. | Evidence | Description |
 |---|---|---|
-| 01 | EFS Overview | File system configuration |
-| 02 | EFS Network | Mount targets and Availability Zones |
-| 03 | Security Group | NFS inbound rule |
-| 04 | EC2 Details | EC2 instance configuration |
-| 05 | EFS Utilities | Installed package verification |
-| 06 | EFS Mount | Mounted file system verification |
-| 07 | Read/Write & Persistence | File operations and persistence validation |
+| 01 | [EFS Overview](./01-efs-overview.png) | File system configuration |
+| 02 | [EFS Network](./02-efs-network.png) | Mount targets and Availability Zones |
+| 03 | [Security Group](./03-efs-security-group.png) | NFS inbound rule |
+| 04 | [EC2 Details](./04-ec2-instance-details.png) | EC2 instance configuration |
+| 05 | [EFS Utilities](./05-efs-utilities-installed.png) | Installed package verification |
+| 06 | [EFS Mount](./06-efs-mount-validation.png) | Mounted file system verification |
+| 07 | [Read/Write & Persistence](./07-efs-read-write-persistence.png) | File operations and persistence validation |
 
 ## Notes
 
