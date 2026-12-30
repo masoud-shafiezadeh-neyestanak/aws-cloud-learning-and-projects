@@ -68,6 +68,20 @@ The content was successfully retrieved after unmounting and mounting the file sy
 | 06 | [EFS Mount](./06-efs-mount-validation.png) | Mounted file system verification |
 | 07 | [Read/Write & Persistence](./07-efs-read-write-persistence.png) | File operations and persistence validation |
 
+## Cost Observation
+
+Cost Explorer was reviewed for the period
+December 1–30, 2026.
+
+- Elastic File System: $0.00
+- AWS Backup: $0.00
+
+These values reflect the charges recorded during
+the review period only. They do not imply that
+Amazon EFS is permanently free of charge.
+Actual costs depend on storage usage, storage
+class, throughput, backups, and data transfer.
+
 ## Notes
 
 This initial run was a hands-on learning exercise, not a production deployment.
